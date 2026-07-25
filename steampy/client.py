@@ -6,6 +6,7 @@ from typing import List, Union
 
 import json
 import requests
+from fake_useragent import UserAgent
 from steampy import guard
 from steampy.chat import SteamChat
 from steampy.confirmation import ConfirmationExecutor
@@ -16,6 +17,24 @@ from steampy.models import Asset, TradeOfferState, SteamUrl, GameOptions
 from steampy.utils import text_between, texts_between, merge_items_with_descriptions_from_inventory, \
     steam_id_to_account_id, merge_items_with_descriptions_from_offers, get_description_key, \
     merge_items_with_descriptions_from_offer, account_id_to_steam_id, get_key_value_from_url, parse_price
+
+
+ua = UserAgent(browsers=['firefox'], platforms='desktop')
+
+
+def get_firefox_headers():
+    return {
+        "User-Agent": ua.random,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.5",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive",
+        "Upgrade-Insecure-Requests": "1",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "none",
+        "Sec-Fetch-User": "?1"
+    }
 
 
 def login_required(func):
@@ -32,6 +51,7 @@ class SteamClient:
     def __init__(self, api_key: str, username: str = None, password: str = None, steam_guard:str = None) -> None:
         self._api_key = api_key
         self._session = requests.Session()
+        self._session.headers.update(get_firefox_headers())
         self.steam_guard = steam_guard
         self.was_login_executed = False
         self.username = username
