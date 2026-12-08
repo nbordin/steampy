@@ -6,6 +6,7 @@ from typing import List, Union
 
 import json
 import requests
+import re
 from fake_useragent import UserAgent
 from steampy import guard
 from steampy.chat import SteamChat
@@ -219,7 +220,29 @@ class SteamClient:
         offer_response_text = self._session.get(url, headers=get_firefox_headers()).text
         if 'You have logged in from a new device. In order to protect the items' in offer_response_text:
             raise SevenDaysHoldException("Account has logged in a new device and can't trade for 7 days")
-        return text_between(offer_response_text, "var g_ulTradePartnerSteamID = '", "';")
+        steam_id = text_between(offer_response_text, "var g_ulTradePartnerSteamID = '", "';")
+        if steam_id:
+            return steam_id.strip()
+
+        # 2. Fallback più affidabile: data-miniprofile (32-bit account ID) -> Steam64 ID
+        match = re.search(
+            r'class="trade_partner_headline_sub"[^>]*>.*?data-miniprofile="(\d+)"',
+            offer_response_text,
+            re.DOTALL,
+        )
+        if match:
+            return str(int(match.group(1)) + STEAM64_BASE)
+    
+        # 3. Ultimo fallback: link diretto /profiles/<steam64id> nell'header del partner
+        match = re.search(
+            r'class="trade_partner_headline_sub"[^>]*>.*?https://steamcommunity\.com/profiles/(\d+)',
+            offer_response_text,
+            re.DOTALL,
+        )
+        if match:
+            return match.group(1)
+    
+        return None
 
     def _confirm_transaction(self, trade_offer_id: str) -> dict:
         confirmation_executor = ConfirmationExecutor(self.steam_guard['identity_secret'], self.steam_guard['steamid'],
